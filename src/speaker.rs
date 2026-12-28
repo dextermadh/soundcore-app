@@ -108,10 +108,7 @@ fn lost(e: std::io::Error) -> String {
 /// Sets the speaker's volume through the system's own Bluetooth audio, since the speaker rejects it
 /// on the control channel.
 pub fn set_volume(address: &Address, volume: u8) -> Result<(), String> {
-    platform::set_volume(
-        address,
-        f32::from(volume) / f32::from(protocol::MAX_VOLUME),
-    )
+    platform::set_volume(address, f32::from(volume) / f32::from(protocol::MAX_VOLUME))
 }
 
 #[cfg(test)]

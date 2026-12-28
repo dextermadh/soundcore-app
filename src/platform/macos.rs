@@ -24,7 +24,7 @@ use tokio::{
     sync::{mpsc, oneshot},
 };
 
-/// The speaker's Bluetooth address, like "f4-9d-8a-ab-ea-0d".
+/// The speaker's Bluetooth address, like "00-11-22-aa-bb-cc".
 pub type Address = String;
 
 type Opened = oneshot::Sender<Result<Address, String>>;
@@ -241,7 +241,7 @@ pub fn set_volume(address: &Address, volume: f32) -> Result<(), String> {
     })?;
     devices.truncate(size as usize / size_of::<AudioObjectID>());
 
-    // A Bluetooth output's identifier looks like "F4-9D-8A-AB-EA-0D:output".
+    // A Bluetooth output's identifier looks like "00-11-22-AA-BB-CC:output".
     let wanted = format!("{address}:output");
     let output = devices.into_iter().find(|&device| {
         let mut uid = property(
