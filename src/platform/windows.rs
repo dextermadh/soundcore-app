@@ -25,13 +25,9 @@ use windows::{
 pub type Address = String;
 
 pub async fn connect() -> Result<(Address, DuplexStream, ()), String> {
-    let bluetooth = |e: windows::core::Error| format!("Bluetooth error: {}", e.message());
-    let unreachable = |e: windows::core::Error| {
-        format!(
-            "Couldn't reach the speaker. Is it on and nearby? ({})",
-            e.message()
-        )
-    };
+    let bluetooth = |e: windows::core::Error| format!("Bluetooth error: {e}");
+    let unreachable =
+        |e: windows::core::Error| format!("Couldn't reach the speaker. Is it on and nearby? ({e})");
 
     let service =
         RfcommServiceId::FromUuid(GUID::from_u128(super::SELECT_4_GO)).map_err(bluetooth)?;
@@ -110,32 +106,32 @@ pub async fn connect() -> Result<(Address, DuplexStream, ()), String> {
 }
 
 pub fn set_volume(name: &Address, volume: f32) -> Result<(), String> {
-    let set = || unsafe {
-        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED); // already done on the UI thread, which is fine
-        let devices: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
-        let outputs = devices.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)?;
-        for i in 0..outputs.GetCount()? {
-            let output = outputs.Item(i)?;
-            let label = output
-                .OpenPropertyStore(STGM_READ)?
-                .GetValue(&PKEY_Device_FriendlyName)?
-                .to_string();
-            if label.contains(name.as_str()) {
-                let endpoint: IAudioEndpointVolume = output.Activate(CLSCTX_ALL, None)?;
-                endpoint.SetMasterVolumeLevelScalar(volume, std::ptr::null())?;
-                return Ok(true);
+    let set = || -> windows::core::Result<bool> {
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED); // already done on the UI thread, which is fine
+            let devices: IMMDeviceEnumerator =
+                CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
+            let outputs = devices.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)?;
+            for i in 0..outputs.GetCount()? {
+                let output = outputs.Item(i)?;
+                let label = output
+                    .OpenPropertyStore(STGM_READ)?
+                    .GetValue(&PKEY_Device_FriendlyName)?
+                    .to_string();
+                if label.contains(name.as_str()) {
+                    let endpoint: IAudioEndpointVolume = output.Activate(CLSCTX_ALL, None)?;
+                    endpoint.SetMasterVolumeLevelScalar(volume, std::ptr::null())?;
+                    return Ok(true);
+                }
             }
+            Ok(false)
         }
-        Ok(false)
     };
     match set() {
         Ok(true) => Ok(()),
         Ok(false) => {
             Err("To change the volume, connect the speaker as an audio output first.".into())
         }
-        Err(e) => Err(format!(
-            "Couldn't set the volume: {}",
-            windows::core::Error::message(&e)
-        )),
+        Err(e) => Err(format!("Couldn't set the volume: {e}")),
     }
 }
