@@ -1,0 +1,7 @@
+FROM docker.io/library/ubuntu:22.04
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    ca-certificates curl gcc libc6-dev pkg-config libdbus-1-dev dpkg-dev gcc-mingw-w64-x86-64 nsis \
+    && rm -rf /var/lib/apt/lists/*
+RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal -t x86_64-pc-windows-gnu
+ENV PATH=/root/.cargo/bin:$PATH
+RUN cargo install --locked cargo-deb cargo-generate-rpm && rm -rf /root/.cargo/registry

@@ -1,0 +1,25 @@
+name: Packages
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  linux-and-windows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: packaging/build.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: linux-and-windows, path: dist, if-no-files-found: error }
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --locked
+      - run: packaging/macos.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: macos, path: dist, if-no-files-found: error }
+  windows-tests:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --locked

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Soundcore Desktop
+Comment=Unofficial control for the soundcore Select 4 Go speaker
+Exec=soundcore-desktop
+Icon=soundcore-desktop
+Terminal=false
+Categories=AudioVideo;Audio;
+Keywords=speaker;equalizer;bluetooth;anker;
+StartupWMClass=soundcore-desktop
