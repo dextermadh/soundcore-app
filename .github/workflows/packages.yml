@@ -23,3 +23,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cargo test --locked
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux-and-windows, macos, windows-tests]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - name: Publish the packages
+        working-directory: dist
+        run: |
+          for kind in .rpm .deb -setup.exe .dmg; do
+            ls soundcore-desktop?"${GITHUB_REF_NAME#v}"*"$kind" # stops here if the tag and Cargo.toml versions differ
+          done
+          sha256sum soundcore-desktop* > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes soundcore-desktop* SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}

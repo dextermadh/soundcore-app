@@ -31,10 +31,16 @@ The Select 4 Go is the only supported speaker for now. Soundcore also sells a ne
 
 ## Install
 
-Open the [latest Packages run](../../actions/workflows/packages.yml), choose the newest one with a green tick, and download from **Artifacts** at the bottom of the page. You need to be signed in to GitHub. Unzip the download to get the package.
+Download the file for your system from the [latest release](../../releases/latest):
 
-- **linux-and-windows** contains the `.rpm`, `.deb` and `-setup.exe` files (64-bit Intel and AMD)
-- **macos** contains the `.dmg` file (Intel and Apple silicon)
+| System | File |
+|---|---|
+| Fedora, openSUSE | `.rpm` |
+| Ubuntu, Debian | `.deb` |
+| Windows | `-setup.exe` |
+| macOS (Intel and Apple silicon) | `.dmg` |
+
+The Linux and Windows files are for 64-bit Intel and AMD computers.
 
 ### Fedora and openSUSE
 
@@ -166,6 +172,13 @@ cargo test -- --ignored   # Linux, with your speaker on and connected; restores 
 | `packaging/macos.sh` | `.dmg` | a Mac with Rust |
 
 The files end up in `dist/`. GitHub also builds all of them on every push.
+
+### Publish a release
+
+1. Change `version` in `Cargo.toml`, run `cargo build` so that `Cargo.lock` follows, then commit and push both.
+2. Push a tag with the same version, for example `git tag v0.3.0 && git push origin v0.3.0`.
+
+GitHub then builds the packages and publishes them on the releases page.
 
 ## How it works
 
