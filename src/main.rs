@@ -1,15 +1,20 @@
 #![cfg_attr(windows, windows_subsystem = "windows")] // no console window
 
+mod media;
 mod protocol;
 mod speaker;
 mod widgets;
 
-use std::sync::{Arc, mpsc::Receiver};
+use std::sync::{
+    Arc,
+    mpsc::{Receiver, Sender},
+};
 
 use eframe::egui::{
     self, Color32, FontData, FontDefinitions, FontFamily, FontId, RichText, Slider, Stroke,
     TextStyle,
 };
+use media::{Action, Track};
 use protocol::{AUTO_OFF_MINUTES, CUSTOM, MAX_BATTERY, MAX_VOLUME, MODES, State};
 use speaker::{Address, Event, Request};
 use tokio::sync::mpsc::UnboundedSender;
@@ -17,9 +22,11 @@ use widgets::{ALERT, CLOTH, Grille, INK, INK_SOFT, LIT, SHELL, SURFACE, bold, fi
 
 struct App {
     requests: UnboundedSender<Request>,
+    actions: Sender<Action>,
     events: Receiver<Event>,
     address: Option<Address>,
     state: Option<State>,
+    track: Option<Track>,
     connecting: bool,
     error: Option<String>,
 }
@@ -32,7 +39,7 @@ fn main() -> eframe::Result {
                 eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png"))
                     .expect("bundled icon"),
             )
-            .with_inner_size([540.0, 660.0])
+            .with_inner_size([540.0, 710.0])
             .with_min_inner_size([480.0, 420.0]),
         ..Default::default()
     };
@@ -43,6 +50,9 @@ fn main() -> eframe::Result {
             style(&cc.egui_ctx);
             let (requests, request_rx) = tokio::sync::mpsc::unbounded_channel();
             let (event_tx, events) = std::sync::mpsc::channel();
+            let (actions, action_rx) = std::sync::mpsc::channel();
+            let (media_tx, ctx) = (event_tx.clone(), cc.egui_ctx.clone());
+            std::thread::spawn(move || media::run(action_rx, media_tx, || ctx.request_repaint()));
             let runtime = tokio::runtime::Runtime::new()?;
             let ctx = cc.egui_ctx.clone();
             std::thread::spawn(move || {
@@ -51,9 +61,11 @@ fn main() -> eframe::Result {
             let _ = requests.send(Request::Connect);
             Ok(Box::new(App {
                 requests,
+                actions,
                 events,
                 address: None,
                 state: None,
+                track: None,
                 connecting: true,
                 error: None,
             }))
@@ -144,6 +156,7 @@ impl App {
                         self.state = Some(state);
                     }
                 }
+                Event::Playing(track) => self.track = track,
                 Event::Failed(message) => {
                     (self.connecting, self.state, self.error) = (false, None, Some(message));
                 }
@@ -240,6 +253,11 @@ impl App {
         }
         ui.add_space(6.0);
 
+        row(ui, "Playing", |ui| {
+            if let Some(action) = widgets::player(ui, self.track.as_ref()) {
+                let _ = self.actions.send(action);
+            }
+        });
         row(ui, "Volume", |ui| {
             let percent = f32::from(state.volume) * 100.0 / f32::from(MAX_VOLUME);
             ui.add_sized(

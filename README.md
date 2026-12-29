@@ -11,6 +11,7 @@ This is an unofficial project. It isn't made or supported by Anker or soundcore.
 - Switch between Signature, Bass Boost, Treble Boost and Balanced
 - Shape your own sound with a 9-band equalizer, up to 6 dB either way per band
 - Change the volume
+- Play, pause and skip whatever is playing on this computer
 - Check the battery level
 - Set auto power off to 5, 10, 20 or 60 minutes, or never
 - Turn voice prompts on or off
@@ -92,6 +93,12 @@ Click a tile to switch modes. The change happens straight away. The curves drawn
 
 Your custom sound is kept while you use another mode, so you can switch back to it at any time.
 
+### Playback
+
+**Playing** shows the current song, with buttons for previous, play or pause, and next. They control the media player on this computer, such as Spotify or a browser. Music playing from a phone isn't shown.
+
+If several players are open, the app follows the one that is playing. On Windows, it follows the player Windows shows in its own media controls. On a Mac, it works with Spotify and Music only, and macOS asks for permission the first time.
+
 ### Keyboard
 
 Press Tab to move between controls. Use the arrow keys to change a slider, and Space or Enter to press a button.
@@ -110,6 +117,7 @@ Press Tab to move between controls. Use the arrow keys to change a slider, and S
 | "Bluetooth is turned off" | Turn on Bluetooth. On a Mac, also check **Privacy & Security > Bluetooth** |
 | "To change the volume, connect the speaker as an audio output first" | Connect the speaker in your Bluetooth or sound settings |
 | "Still reading the speaker's details" (macOS) | Wait a few seconds, then click **Connect** |
+| "Nothing is playing on this computer" | Start a song in your media player first. On a Mac, also check **Privacy & Security > Automation** |
 | A setting jumps back | The app shows what the speaker reports every 2 seconds. Try the change again |
 
 For anything else, open an issue. Include your system, the message you see and the firmware version from the bottom of the window. Leave out the serial number.
@@ -167,7 +175,8 @@ The app talks to the speaker over Bluetooth, using the same kind of messages as 
 |---|---|
 | `src/protocol.rs` | Builds and reads the speaker's messages |
 | `src/speaker.rs` | Keeps the connection open and checks the speaker's state |
-| `src/platform/` | Bluetooth and volume for Linux, Windows and macOS |
+| `src/media.rs` | Follows and controls the media player |
+| `src/platform/` | Bluetooth, volume and media players for Linux, Windows and macOS |
 | `src/main.rs`, `src/widgets.rs` | The window and its controls |
 
 ## Credits

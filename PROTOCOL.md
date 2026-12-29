@@ -20,7 +20,7 @@ Replies start `09 FF 00 00`, then a status byte: 1 = accepted, 0 = rejected.
 | `02 84` | 0/1 | Unknown switch, state byte 28. No measurable effect in Bass Boost |
 
 Volume (`01 81` on other speakers) is rejected; use AVRCP, e.g. BlueZ `MediaTransport1.Volume`.
-Not tried: `01 85`, which powers off the Motion+ but could be a factory reset here.
+`01 85` with no payload, which powers off the Motion+, is rejected and changes nothing. The phone app can power the speaker off, but its command isn't known yet.
 
 The speaker sends `01 09` (volume) on its own when the volume changes.
 

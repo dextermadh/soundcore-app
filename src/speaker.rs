@@ -8,11 +8,15 @@ use tokio::{
     time::{interval, timeout},
 };
 
-use crate::protocol::{self, State};
-pub use platform::Address;
+use crate::{
+    media::Track,
+    protocol::{self, State},
+};
 use platform::connect;
+pub use platform::{Address, Media};
 
-/// What differs per system: `connect` to the paired speaker's control channel, and `set_volume` (0 to 1).
+/// What differs per system: `connect` to the paired speaker's control channel, and `set_volume` (0 to 1),
+/// and `Media`, which reads and controls whatever is playing.
 #[cfg_attr(target_os = "linux", path = "platform/linux.rs")]
 #[cfg_attr(windows, path = "platform/windows.rs")]
 #[cfg_attr(target_os = "macos", path = "platform/macos.rs")]
@@ -33,6 +37,7 @@ pub enum Event {
     Connected(Address),
     State(State),
     Failed(String),
+    Playing(Option<Track>),
 }
 
 /// Runs until the UI goes away.

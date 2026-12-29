@@ -30,6 +30,7 @@ cat > "$contents/Info.plist" <<PLIST
 <key>LSMinimumSystemVersion</key><string>11.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSBluetoothAlwaysUsageDescription</key><string>Connects to your speaker to change its settings.</string>
+<key>NSAppleEventsUsageDescription</key><string>Shows and controls what Spotify or Music is playing.</string>
 </dict></plist>
 PLIST
 plutil -lint "$contents/Info.plist"

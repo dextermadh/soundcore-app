@@ -6,7 +6,10 @@ use eframe::egui::{
     WidgetInfo, pos2, vec2,
 };
 
-use crate::protocol::{BANDS, MAX_GAIN};
+use crate::{
+    media::{Action, Track},
+    protocol::{BANDS, MAX_GAIN},
+};
 
 pub const SHELL: Color32 = Color32::from_rgb(0xdd, 0xe4, 0xe8);
 pub const SURFACE: Color32 = Color32::from_rgb(0xf3, 0xf6, 0xf7);
@@ -253,6 +256,101 @@ pub fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
         .circle_filled(pos2(x, rect.center().y), 9.0, SURFACE.lerp_to_gamma(LIT, t));
     focus_ring(ui, &response, rect, 13.0);
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// The current track with its buttons, laid out from the right. Returns the button pressed.
+pub fn player(ui: &mut Ui, track: Option<&Track>) -> Option<Action> {
+    let playing = track.is_some_and(|t| t.playing);
+    let mut pressed = None;
+    for (action, label) in [
+        (Action::Next, "Next track"),
+        (Action::PlayPause, if playing { "Pause" } else { "Play" }),
+        (Action::Previous, "Previous track"),
+    ] {
+        if transport(ui, action, playing, label, track.is_some()).clicked() {
+            pressed = Some(action);
+        }
+    }
+    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        let Some(track) = track else {
+            ui.colored_label(INK_SOFT, "Nothing is playing on this computer.");
+            return;
+        };
+        let title = if track.title.is_empty() {
+            "Untitled"
+        } else {
+            &track.title
+        };
+        let mut text = egui::text::LayoutJob::default();
+        text.append(title, 0.0, egui::TextFormat::simple(bold(16.0), INK));
+        if !track.artist.is_empty() {
+            let font = FontId::proportional(14.0);
+            text.append(
+                &track.artist,
+                10.0,
+                egui::TextFormat::simple(font, INK_SOFT),
+            );
+        }
+        ui.add(egui::Label::new(text).truncate());
+    });
+    pressed
+}
+
+fn transport(ui: &mut Ui, action: Action, playing: bool, label: &str, enabled: bool) -> Response {
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (rect, response) = ui.allocate_exact_size(vec2(36.0, 36.0), sense);
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, label));
+    let main = action == Action::PlayPause;
+    let (fill, ink) = match (enabled, main, response.hovered()) {
+        (false, ..) => (SURFACE, INK_SOFT.gamma_multiply(0.4)),
+        (true, true, _) => (CLOTH, LIT),
+        (true, false, true) => (Color32::WHITE, CLOTH),
+        (true, false, false) => (SURFACE, CLOTH),
+    };
+    let painter = ui.painter();
+    painter.circle_filled(rect.center(), 18.0, fill);
+    let at = |x: f32, y: f32| rect.center() + vec2(x, y);
+    let bar = |x: f32| {
+        painter.rect_filled(
+            Rect::from_center_size(at(x, 0.0), vec2(3.5, 13.0)),
+            1.0,
+            ink,
+        );
+    };
+    let triangle = |points: [egui::Pos2; 3]| {
+        painter.add(egui::Shape::convex_polygon(
+            points.to_vec(),
+            ink,
+            Stroke::NONE,
+        ));
+    };
+    match action {
+        Action::PlayPause if playing => {
+            bar(-3.5);
+            bar(3.5);
+        }
+        Action::PlayPause => triangle([at(-4.5, -7.5), at(8.0, 0.0), at(-4.5, 7.5)]),
+        Action::Next => {
+            triangle([at(-6.0, -6.5), at(4.0, 0.0), at(-6.0, 6.5)]);
+            bar(5.5);
+        }
+        Action::Previous => {
+            triangle([at(6.0, -6.5), at(6.0, 6.5), at(-4.0, 0.0)]);
+            bar(-5.5);
+        }
+    }
+    focus_ring(ui, &response, rect, 18.0);
+    if enabled {
+        response
+            .on_hover_text(label)
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+    } else {
+        response
+    }
 }
 
 pub fn battery(ui: &mut Ui, level: u8, max: u8, charging: bool) {

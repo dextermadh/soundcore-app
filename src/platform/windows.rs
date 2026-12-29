@@ -1,10 +1,16 @@
-//! WinRT Bluetooth for the control channel, Core Audio for the volume.
+//! WinRT Bluetooth for the control channel, Core Audio for the volume, and the
+//! system media controls for the players.
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream, duplex, split};
 use windows::{
     Devices::{
         Bluetooth::Rfcomm::{RfcommDeviceService, RfcommServiceId},
         Enumeration::DeviceInformation,
+    },
+    Media::Control::{
+        GlobalSystemMediaTransportControlsSession as Session,
+        GlobalSystemMediaTransportControlsSessionManager as Sessions,
+        GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
     },
     Networking::Sockets::StreamSocket,
     Storage::Streams::{DataReader, DataWriter, InputStreamOptions},
@@ -20,6 +26,8 @@ use windows::{
     },
     core::GUID,
 };
+
+use crate::media::{Action, Track};
 
 /// The speaker's name, which Windows also puts in its audio output's name.
 pub type Address = String;
@@ -133,5 +141,42 @@ pub fn set_volume(name: &Address, volume: f32) -> Result<(), String> {
             Err("To change the volume, connect the speaker as an audio output first.".into())
         }
         Err(e) => Err(format!("Couldn't set the volume: {e}")),
+    }
+}
+
+/// Controls the player Windows itself shows in its media controls.
+#[derive(Default)]
+pub struct Media {
+    session: Option<Session>,
+}
+
+impl Media {
+    pub fn now_playing(&mut self) -> Option<Track> {
+        let read = || -> windows::core::Result<(Session, Track)> {
+            let session = Sessions::RequestAsync()?.join()?.GetCurrentSession()?;
+            let details = session.TryGetMediaPropertiesAsync()?.join()?;
+            let track = Track {
+                title: details.Title()?.to_string(),
+                artist: details.Artist()?.to_string(),
+                playing: session.GetPlaybackInfo()?.PlaybackStatus()? == Status::Playing,
+            };
+            Ok((session, track))
+        };
+        let (session, track) = read().ok().unzip(); // no session is reported as an error
+        self.session = session;
+        track
+    }
+
+    pub fn control(&mut self, action: Action) {
+        let Some(session) = &self.session else {
+            return;
+        };
+        // A player that ignores this simply keeps showing the same track.
+        let _ = match action {
+            Action::Previous => session.TrySkipPreviousAsync(),
+            Action::PlayPause => session.TryTogglePlayPauseAsync(),
+            Action::Next => session.TrySkipNextAsync(),
+        }
+        .and_then(|done| done.join());
     }
 }

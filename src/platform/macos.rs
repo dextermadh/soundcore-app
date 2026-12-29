@@ -1,4 +1,4 @@
-//! IOBluetooth for the control channel, Core Audio for the volume.
+//! IOBluetooth for the control channel, Core Audio for the volume, and AppleScript for the players.
 //!
 //! IOBluetooth only works on the main thread, so everything touching it is queued there, where the
 //! window's event loop runs it.
@@ -6,6 +6,7 @@
 use std::{
     cell::{Cell, RefCell},
     ffi::c_void,
+    process::Command,
     ptr::NonNull,
 };
 
@@ -23,6 +24,8 @@ use tokio::{
     io::{AsyncReadExt, AsyncWriteExt, DuplexStream, duplex, split},
     sync::{mpsc, oneshot},
 };
+
+use crate::media::{Action, Track};
 
 /// The speaker's Bluetooth address, like "00-11-22-aa-bb-cc".
 pub type Address = String;
@@ -281,4 +284,59 @@ pub fn set_volume(address: &Address, volume: f32) -> Result<(), String> {
             value,
         )
     })
+}
+
+/// macOS has no public way to follow every player, so this asks the two that can be scripted.
+#[derive(Default)]
+pub struct Media {
+    player: Option<&'static str>,
+}
+
+fn script(source: &str) -> Option<String> {
+    let output = Command::new("/usr/bin/osascript")
+        .args(["-e", source])
+        .output()
+        .ok()?;
+    let text = String::from_utf8(output.stdout).ok()?;
+    output.status.success().then(|| text.trim_end().to_owned())
+}
+
+impl Media {
+    pub fn now_playing(&mut self) -> Option<Track> {
+        let read = |player: &'static str| {
+            // Checked on its own first, because talking to a closed player would open it.
+            if script(&format!("application \"{player}\" is running"))? != "true" {
+                return None;
+            }
+            let details = script(&format!(
+                "tell application \"{player}\" to return (player state as text) & linefeed & \
+                 (name of current track) & linefeed & (artist of current track)"
+            ))?;
+            let mut lines = details.lines();
+            let state = lines.next()?;
+            let track = Track {
+                title: lines.next()?.to_owned(),
+                artist: lines.next().unwrap_or_default().to_owned(),
+                playing: state == "playing",
+            };
+            (state != "stopped").then_some((player, track))
+        };
+        let (player, track) = ["Spotify", "Music"]
+            .into_iter()
+            .filter_map(read)
+            .max_by_key(|(player, track)| (track.playing, self.player == Some(*player)))?;
+        self.player = Some(player);
+        Some(track)
+    }
+
+    pub fn control(&mut self, action: Action) {
+        let command = match action {
+            Action::Previous => "previous track",
+            Action::PlayPause => "playpause",
+            Action::Next => "next track",
+        };
+        if let Some(player) = self.player {
+            script(&format!("tell application \"{player}\" to {command}"));
+        }
+    }
 }
